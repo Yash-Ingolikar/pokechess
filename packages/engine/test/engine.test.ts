@@ -155,7 +155,7 @@ describe('golden rule: powers never capture and never give check', () => {
       }
     }
     expect(powerMoves).toBeGreaterThan(100);
-  });
+  }, 30_000); // ~10,000 positions; slower CI runners need more than the 5 s default
 
   it('Pikachu\'s knight squares are not attacked, so they never give check', () => {
     // Pikachu on d4 is a knight's jump from the black King on e6, but that is not check.

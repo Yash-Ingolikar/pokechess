@@ -1,0 +1,201 @@
+import { fileOf, isAttacked, opposite, rankOf, type GameState, type Move, type Piece, type Square } from '@pokechess/engine';
+import { useRef } from 'react';
+import { LINES } from '../theme';
+import { TokenG } from './Token';
+
+export interface Blast {
+  key: number;
+  piece: Piece;
+  sq: Square;
+}
+
+interface Props {
+  state: GameState;
+  flipped: boolean;
+  selected: Square | null;
+  moves: Move[];
+  lastMove: Move | null;
+  checkSquare: Square | null;
+  blasts: Blast[];
+  interactive: boolean;
+  onSquare: (sq: Square) => void;
+  onDex: (sq: Square) => void;
+}
+
+const S = 100;
+
+export function Board({ state, flipped, selected, moves, lastMove, checkSquare, blasts, interactive, onSquare, onDex }: Props) {
+  const xy = (sq: Square) => {
+    const f = fileOf(sq);
+    const r = rankOf(sq);
+    return flipped ? { x: (7 - f) * S, y: r * S } : { x: f * S, y: (7 - r) * S };
+  };
+  const press = useRef<{ t: number; sq: Square; fired: boolean } | null>(null);
+
+  const selPiece = selected !== null ? state.board[selected] : null;
+
+  // Squares Ash may not cross or land on (attacked squares), shown while Ash is selected.
+  const danger: Square[] = [];
+  if (selPiece?.kind === 'k') {
+    const without = state.board.slice();
+    without[selected!] = null;
+    for (let s = 0; s < 64; s++) if (isAttacked(without, s, opposite(selPiece.color))) danger.push(s);
+  }
+
+  const byTarget = new Map<Square, Move[]>();
+  for (const m of moves) byTarget.set(m.to, [...(byTarget.get(m.to) ?? []), m]);
+  const hasHitRun = moves.some((m) => m.hitAndRun);
+
+  const pieces: { p: Piece; sq: Square }[] = [];
+  state.board.forEach((p, sq) => p && pieces.push({ p, sq }));
+  pieces.sort((a, b) => (a.p.id < b.p.id ? -1 : 1));
+
+  const startPress = (sq: Square) => {
+    const t = window.setTimeout(() => {
+      if (press.current && press.current.sq === sq && state.board[sq]) {
+        press.current.fired = true;
+        onDex(sq);
+      }
+    }, 550);
+    press.current = { t, sq, fired: false };
+  };
+  const endPress = () => {
+    if (press.current) window.clearTimeout(press.current.t);
+  };
+
+  const squares = [];
+  for (let sq = 0; sq < 64; sq++) {
+    const { x, y } = xy(sq);
+    const light = (fileOf(sq) + rankOf(sq)) % 2 === 1;
+    squares.push(
+      <rect key={sq} x={x} y={y} width={S} height={S} className={light ? 'sq-light' : 'sq-dark'} />,
+    );
+  }
+
+  const coords = [];
+  for (let i = 0; i < 8; i++) {
+    const file = flipped ? 7 - i : i;
+    const rank = flipped ? i : 7 - i;
+    coords.push(
+      <text key={`f${i}`} x={i * S + 6} y={8 * S - 7} className="coord">
+        {String.fromCharCode(97 + file)}
+      </text>,
+      <text key={`r${i}`} x={6} y={i * S + 18} className="coord">
+        {rank + 1}
+      </text>,
+    );
+  }
+
+  return (
+    <svg className="board" viewBox={`0 0 ${8 * S} ${8 * S}`} role="grid" aria-label="Chess board">
+      <defs>
+        <radialGradient id="checkGlow">
+          <stop offset="0%" stopColor="#ff3b3b" stopOpacity="0.95" />
+          <stop offset="60%" stopColor="#ff3b3b" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#ff3b3b" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      {squares}
+      {lastMove &&
+        [lastMove.from, lastMove.hitAndRun ? lastMove.to : lastMove.to].map((s, i) => {
+          const { x, y } = xy(s);
+          return <rect key={`lm${i}`} x={x} y={y} width={S} height={S} className="last-move" />;
+        })}
+      {danger.map((s) => {
+        const { x, y } = xy(s);
+        return <rect key={`d${s}`} x={x} y={y} width={S} height={S} className="danger" />;
+      })}
+      {selected !== null && (() => {
+        const { x, y } = xy(selected);
+        return <rect x={x + 3} y={y + 3} width={S - 6} height={S - 6} className="selected" rx={10} />;
+      })()}
+      {checkSquare !== null && (() => {
+        const { x, y } = xy(checkSquare);
+        return <circle cx={x + S / 2} cy={y + S / 2} r={S * 0.62} fill="url(#checkGlow)" />;
+      })()}
+      {coords}
+
+      {pieces.map(({ p, sq }) => {
+        const { x, y } = xy(sq);
+        return (
+          <g key={p.id} className="piece" style={{ transform: `translate(${x + S / 2}px, ${y + S / 2}px)` }}>
+            <g className={`piece-inner${sq === selected ? ' lifted' : ''}`} transform="scale(0.88)">
+              <TokenG kind={p.kind} stage={p.stage} color={p.color} />
+            </g>
+          </g>
+        );
+      })}
+
+      {blasts.map((b) => {
+        const { x, y } = xy(b.sq);
+        return (
+          <g key={`blast${b.key}`} transform={`translate(${x + S / 2} ${y + S / 2})`} pointerEvents="none">
+            <g className="blast">
+              <g transform="scale(0.88)">
+                <TokenG kind={b.piece.kind} stage={b.piece.stage} color={b.piece.color} />
+              </g>
+            </g>
+            <path className="twinkle" d="M0 -16 L4 -4 L16 0 L4 4 L0 16 L-4 4 L-16 0 L-4 -4 Z" fill="#fff6c2" />
+          </g>
+        );
+      })}
+
+      {/* move hints, drawn above pieces so captures are visible */}
+      {selPiece &&
+        [...byTarget.entries()].map(([to, ms]) => {
+          const { x, y } = xy(to);
+          const cx = x + S / 2;
+          const cy = y + S / 2;
+          const m = ms.find((mm) => !mm.hitAndRun) ?? ms[0];
+          if (m.type === 'capture' || m.type === 'enpassant') {
+            return <circle key={`h${to}`} cx={cx} cy={cy} r={44} className="hint-capture" />;
+          }
+          if (m.type === 'power') {
+            const gold = m.power === 'quick-attack';
+            const color = gold ? '#ffcb3b' : LINES[m.piece].typeColor;
+            return (
+              <g key={`h${to}`}>
+                <circle cx={cx} cy={cy} r={24} fill={color} opacity={0.35} className="hint-glow" />
+                <circle cx={cx} cy={cy} r={14} fill={color} stroke="#1e2a4a" strokeWidth={3} />
+              </g>
+            );
+          }
+          return <circle key={`h${to}`} cx={cx} cy={cy} r={14} className="hint-move" />;
+        })}
+      {selected !== null && hasHitRun && (() => {
+        const { x, y } = xy(selected);
+        return <circle cx={x + S / 2} cy={y + S / 2} r={46} className="hint-gold" />;
+      })()}
+
+      {/* hit targets */}
+      {Array.from({ length: 64 }, (_, sq) => {
+        const { x, y } = xy(sq);
+        return (
+          <rect
+            key={`t${sq}`}
+            x={x}
+            y={y}
+            width={S}
+            height={S}
+            fill="transparent"
+            className={interactive ? 'hit' : undefined}
+            onPointerDown={() => startPress(sq)}
+            onPointerUp={endPress}
+            onPointerLeave={endPress}
+            onClick={() => {
+              if (press.current?.fired) {
+                press.current = null;
+                return;
+              }
+              onSquare(sq);
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              if (state.board[sq]) onDex(sq);
+            }}
+          />
+        );
+      })}
+    </svg>
+  );
+}

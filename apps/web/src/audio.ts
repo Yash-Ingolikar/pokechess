@@ -1,8 +1,19 @@
 /**
- * Original synthesized sounds, made live with the Web Audio API. No recorded or official cries.
- * Each cry is a few "syllables": a pitch glide through a vowel-ish filter.
+ * Game sounds. Board sounds and the fallback cries are synthesized live with the Web Audio API:
+ * each cry is a few "syllables", a pitch glide through a vowel-ish filter.
+ *
+ * Recorded Pokémon voice clips are optional. They are read from the local, git-ignored
+ * "Bg Music/sfx" folder, named "<face>-move.mp3" and "<face>-capture.mp3" (e.g. "torchic-move.mp3").
+ * A piece with no clip, such as the King, uses its synthesized cry instead.
  */
 import type { FaceId } from './theme';
+
+export type VoiceKind = 'move' | 'capture';
+
+const clipFiles = import.meta.glob('../../../Bg Music/sfx/*.{mp3,ogg,m4a,wav}', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+const CLIPS = new Map<string, string>(
+  Object.entries(clipFiles).map(([path, url]) => [(path.split('/').pop() ?? path).replace(/\.[^.]+$/, '').toLowerCase(), url]),
+);
 
 type Wave = OscillatorType;
 interface Syl {
@@ -45,6 +56,8 @@ class Sound {
   private master: GainNode | null = null;
   private _volume = 0.6;
   private _muted = false;
+  private buffers = new Map<string, Promise<AudioBuffer | null>>();
+  private voiceSrc: AudioBufferSourceNode | null = null;
 
   constructor() {
     try {
@@ -176,6 +189,63 @@ class Sound {
 
   cry(id: FaceId, delay = 0) {
     this.seq(CRIES[id], delay);
+  }
+
+  /** True when recorded voice clips were found. */
+  get hasClips() {
+    return CLIPS.size > 0;
+  }
+
+  private clip(key: string): Promise<AudioBuffer | null> {
+    const url = CLIPS.get(key);
+    const ctx = this.ac();
+    if (!url || !ctx) return Promise.resolve(null);
+    let p = this.buffers.get(key);
+    if (!p) {
+      p = fetch(url)
+        .then((r) => r.arrayBuffer())
+        .then((b) => ctx.decodeAudioData(b))
+        .catch(() => null);
+      this.buffers.set(key, p);
+    }
+    return p;
+  }
+
+  /** Fetch and decode every voice clip ahead of time, so the first move is not late. */
+  preload() {
+    for (const key of CLIPS.keys()) void this.clip(key);
+  }
+
+  /** A piece's voice for a move or a capture: its recorded clip if there is one, else its synthesized cry. */
+  voice(id: FaceId, kind: VoiceKind, delay = 0) {
+    const key = `${id}-${kind}`;
+    if (!CLIPS.has(key)) {
+      this.cry(id, delay);
+      return;
+    }
+    const ctx = this.ac();
+    if (!ctx || this._muted) return;
+    const when = ctx.currentTime + delay;
+    void this.clip(key).then((buf) => {
+      const at = Math.max(when, ctx.currentTime);
+      if (!buf) {
+        this.cry(id, at - ctx.currentTime);
+        return;
+      }
+      // One voice at a time: a new move cuts off the previous Pokémon.
+      try {
+        this.voiceSrc?.stop(at);
+      } catch {
+        /* already stopped */
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const g = ctx.createGain();
+      g.gain.value = 0.9;
+      src.connect(g).connect(this.master!);
+      src.start(at);
+      this.voiceSrc = src;
+    });
   }
 
   move() {

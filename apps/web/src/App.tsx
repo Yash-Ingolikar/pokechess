@@ -244,6 +244,9 @@ function Game({ preset, onChangeClock }: { preset: Preset; onChangeClock: () => 
 
   const moves = useMemo(() => (selected === null || over ? [] : legalMovesFrom(state, selected)), [state, selected, over]);
 
+  // Decode the Pokémon voice clips now, so the first move plays on time.
+  useEffect(() => sound.preload(), []);
+
   // Clock
   const running = timed && turnStart !== null && !over;
   useEffect(() => {
@@ -316,19 +319,20 @@ function Game({ preset, onChangeClock }: { preset: Preset; onChangeClock: () => 
         }
       }
 
-      // Sound
+      // Sound: a board sound, then the piece's voice. An evolving piece skips its old voice:
+      // the evolution jingle plays, then the new form calls out with its capture voice.
       const face = faceOf(m.piece, m.stage);
+      const evoStage = evolutionOf(before, m);
       if (m.captured) sound.capture();
       else if (m.type === 'power') sound.power();
       else sound.move();
-      sound.cry(face, 0.08);
+      if (!evoStage) sound.voice(face, m.captured ? 'capture' : 'move', 0.08);
 
-      const evoStage = evolutionOf(before, m);
       if (evoStage) {
         const key = ++keyRef.current;
         setEvo({ key, from: nameOf(m.piece, m.stage), to: nameOf(m.piece, evoStage), color: m.color, kind: m.piece, stage: evoStage });
-        sound.evolve(0.55);
-        sound.cry(faceOf(m.piece, evoStage), 1.2);
+        sound.evolve(0.15);
+        sound.voice(faceOf(m.piece, evoStage), 'capture', 0.9);
         window.setTimeout(() => setEvo((e) => (e && e.key === key ? null : e)), 5000);
       }
 

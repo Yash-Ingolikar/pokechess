@@ -199,7 +199,7 @@ describe('Pawn line (Pawniard → Bisharp → Kingambit)', () => {
   });
 
   it('a power rush to the last rank promotes', () => {
-    const s = fromFen('4k3/8/8/1P*6/8/8/8/4K3 w - - 0 1');
+    const s = fromFen('8/8/7k/1P*6/8/8/8/4K3 w - - 0 1');
     const rush = legalMovesFrom(s, sq('b5')).filter((m) => m.to === sq('b8'));
     expect(rush.map((m) => m.promotion).sort()).toEqual(['b', 'n', 'q', 'r']);
   });
@@ -215,14 +215,14 @@ describe('Pawn line (Pawniard → Bisharp → Kingambit)', () => {
 
 describe('Knight line (Torchic → Combusken → Blaziken)', () => {
   it('Combusken jumps exactly 2 in 8 directions, over pieces, to empty squares only', () => {
-    const s = fromFen('4k3/8/3r4/2ppp3/2pN+p3/2ppp3/8/4K3 w - - 0 1');
+    const s = fromFen('7k/8/3r4/2ppp3/2pN+p3/2ppp3/8/4K3 w - - 0 1');
     expect(powers(s, 'd4')).toEqual(['b2', 'b4', 'b6', 'd2', 'f2', 'f4', 'f6']);
     // d6 has an enemy rook: power can't capture it.
     expect(targets(s, 'd4')).not.toContain('d6');
   });
 
   it('Blaziken also steps 1 in any direction (non-capturing)', () => {
-    const s = fromFen('4k3/8/8/2p5/3N*4/8/8/4K3 w - - 0 1');
+    const s = fromFen('7k/8/8/2p5/3N*4/8/8/4K3 w - - 0 1');
     const p = powers(s, 'd4');
     expect(p).toEqual(expect.arrayContaining(['c3', 'c4', 'd3', 'd5', 'e3', 'e4', 'e5']));
     expect(p).not.toContain('c5');
@@ -283,7 +283,17 @@ describe('Rook line (Gastly → Haunter → Gengar)', () => {
     expect(powers(fromFen('4k3/8/8/8/1qbR*4/8/8/4K3 w - - 0 1'), 'd4')).toEqual([]);
   });
 
-  it('never phases when nothing is adjacent', () => {
+  it('phases through the first piece in a line even when it is far away (white Haunter g7 over a knight on g4 lands g3)', () => {
+    const s = fromFen('rnbqkb2/ppppp1R+1/7r/7p/6nP/8/PPPPPPP1/RNBQKBN1 w Qq - 0 1');
+    expect(powers(s, 'g7')).toContain('g3');
+  });
+
+  it('black Haunter on a2 phases through a white rook on a4 to a5', () => {
+    const s = fromFen('rnbqkb2/1pppppp1/8/6Rp/R5nP/8/r+1PPPPP1/1NBQKBN1 b - - 0 1');
+    expect(powers(s, 'a2')).toContain('a5');
+  });
+
+  it('never phases when nothing is in line', () => {
     expect(powers(fromFen('4k3/8/8/8/3R*4/8/8/4K3 w - - 0 1'), 'd4')).toEqual([]);
   });
 
@@ -309,14 +319,49 @@ describe('Rook line (Gastly → Haunter → Gengar)', () => {
   });
 });
 
+describe('powers never give check', () => {
+  it('Gengar may not land on g8 if that would check the King on e8', () => {
+    const s = fromFen('rnbqk3/1ppp1pb1/6R*1/pN5p/1r*4nP/1P6/2PPPPP1/2BQKBN1 w - - 0 1');
+    expect(powers(s, 'g6')).not.toContain('g8');
+  });
+
+  it('a power move that uncovers a check (discovered check) is not allowed', () => {
+    // White rook a1 and black King a8; Combusken on a4 blocks. Leaping away would discover check.
+    const s = fromFen('k7/8/8/8/N+7/8/8/R3K3 w - - 0 1');
+    expect(powers(s, 'a4').filter((t) => t[0] !== 'a')).toEqual([]);
+  });
+
+  it('a pawn rush that would promote with check is not allowed, a normal promotion with check is', () => {
+    const s = fromFen('4k3/8/8/1P*6/8/8/8/4K3 w - - 0 1');
+    const promos = legalMovesFrom(s, sq('b5')).filter((m) => m.to === sq('b8')).map((m) => m.promotion).sort();
+    expect(promos).toEqual(['b', 'n']); // Queen or Rook on b8 would check e8
+  });
+
+  it('a normal move may still give check', () => {
+    const s = fromFen('k7/8/8/8/N+7/8/8/R3K3 w - - 0 1');
+    expect(targets(s, 'a4', (m) => m.type === 'move')).toContain('b6');
+  });
+
+  it('Greninja may not hop back if that discovers check', () => {
+    // Greninja on b2 blocks a white rook on b1 from the black King on b8. Capturing c3 and staying
+    // gives discovered check (allowed, normal move); hopping back to b2 does not, so it is allowed too.
+    // Instead: Greninja on c2 captures d3; returning leaves the c-file blocked... use a direct case:
+    // Greninja hopping back to its start square where it attacks the King is a check by a power.
+    const s = fromFen('7k/8/8/8/8/2r5/1B*6/K7 w - - 0 1');
+    const caps = legalMovesFrom(s, sq('b2')).filter((m) => m.to === sq('c3'));
+    // Back on b2, Greninja attacks h8 along the long diagonal: check, so hit and run is not allowed.
+    expect(caps.map((m) => !!m.hitAndRun)).toEqual([false]);
+  });
+});
+
 describe('Queen line (Pichu → Pikachu → Raichu)', () => {
   it('Pikachu also jumps like a knight onto empty squares', () => {
-    const s = fromFen('4k3/8/2p5/8/3Q+4/8/8/4K3 w - - 0 1');
+    const s = fromFen('k7/8/2p5/8/3Q+4/8/8/4K3 w - - 0 1');
     expect(powers(s, 'd4')).toEqual(['b3', 'b5', 'c2', 'e2', 'e6', 'f3', 'f5']);
   });
 
   it('Raichu may jump to any empty square beside her own King', () => {
-    const s = fromFen('4k3/7Q*/8/8/8/8/3P4/4K3 w - - 0 1');
+    const s = fromFen('k7/7Q*/8/8/8/8/3P4/4K3 w - - 0 1');
     const quick = targets(s, 'h7', (m) => m.power === 'quick-attack');
     expect(quick).toEqual(['d1', 'e2', 'f1', 'f2']);
   });

@@ -23,7 +23,7 @@ Your browser opens at http://localhost:5173. Stop the server with `Ctrl+C`.
 
 Put your own music files (mp3, ogg, m4a or wav) in a folder named `Bg Music` at the repo root. The site plays a file whose name contains "Theme Song" first when it opens, and one containing "Burning Battle" first when a game starts, then random tracks. The 🎵 button mutes it. Browsers only allow sound after your first click, so music starts then.
 
-The `Bg Music` folder is git-ignored on purpose: commercial music must not be committed to this public repo or published with the site.
+The `Bg Music` folder is git-ignored on purpose, so the music never goes into this public repo. It is included in the live site only when you deploy from a computer that has the folder (see below).
 
 Other commands, run from the repo root:
 
@@ -36,6 +36,18 @@ Other commands, run from the repo root:
 
 Tip: add `?fen=` to the URL to start from any position, for example
 `http://localhost:5173/?fen=4k3/8/8/8/3Q%2B4/8/8/4K3%20w%20-%20-%200%201` (a Pikachu in the middle). The FEN format is standard, plus `+` after a piece for Stage 2 and `*` for Stage 3.
+
+## Put it live (Cloudflare Pages, free)
+
+Deploy from your own computer, so the site includes your local `Bg Music` folder:
+
+```bash
+npm install
+npx wrangler login      # once: opens the browser to sign in to Cloudflare
+npm run deploy          # builds and uploads to https://pokechess.pages.dev
+```
+
+The first deploy creates the `pokechess` project in your Cloudflare account. If that name is taken, Cloudflare adds a suffix and prints the real address. Run `npm run deploy` again after any change to update the site. Cloudflare Pages allows files up to 25 MB, so keep each song under that.
 
 ## How the code is laid out
 

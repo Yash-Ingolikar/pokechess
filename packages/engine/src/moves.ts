@@ -188,17 +188,20 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
     case 'r': {
       slide(ORTHO);
       if (p.stage >= 2) {
-        // Haunter: phase through one adjacent piece (any kind, either colour), landing just past it.
+        // Haunter: slide like a rook up to the first piece in a line (any kind, either colour, at any
+        // distance) and phase through it, landing on the empty square just past it.
         // Gengar: may land 1 or 2 squares past it. It passes through exactly one piece, so the
         // square just past it must be empty for the 2-square landing too.
         for (const [df, dr] of ORTHO) {
-          const adj = step(from, df, dr);
-          if (adj === null || !board[adj]) continue;
-          const land1 = step(from, df, dr, 2);
+          let n = 1;
+          let first = step(from, df, dr, n);
+          while (first !== null && !board[first]) first = step(from, df, dr, ++n);
+          if (first === null) continue; // no piece in this line
+          const land1 = step(from, df, dr, n + 1);
           if (land1 === null || board[land1]) continue;
           power(land1, 'ghost-phase');
           if (p.stage === 3) {
-            const land2 = step(from, df, dr, 3);
+            const land2 = step(from, df, dr, n + 2);
             if (land2 !== null && !board[land2]) power(land2, 'ghost-phase');
           }
         }
@@ -366,6 +369,9 @@ export function legalMovesFrom(state: GameState, from: Square): Move[] {
     if (seen.has(key)) return false;
     const next = applyMove(state, m);
     if (inCheck(next, p.color)) return false;
+    // Golden rule: evolved powers never give check. A power move (or Greninja's hop back) that
+    // would leave the opponent's King attacked, directly or by discovery, is not allowed.
+    if ((m.type === 'power' || m.hitAndRun) && inCheck(next, opposite(p.color))) return false;
     seen.add(key);
     return true;
   });

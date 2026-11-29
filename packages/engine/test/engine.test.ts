@@ -278,13 +278,23 @@ describe('Rook line (Gastly → Haunter → Gengar)', () => {
     expect(powers(s, 'd4')).toEqual(['a4', 'b4', 'd1', 'd2', 'f4', 'g4']);
   });
 
-  it('only phases through pawns, not other pieces, and never onto a piece', () => {
-    expect(powers(fromFen('4k3/8/8/8/2nR+N3/8/8/4K3 w - - 0 1'), 'd4')).toEqual([]);
-    expect(powers(fromFen('4k3/8/8/8/1npR*4/8/8/4K3 w - - 0 1'), 'd4')).toEqual([]);
+  it('phases through any piece of either colour, but never lands on a piece', () => {
+    expect(powers(fromFen('4k3/8/8/8/2nR+N3/8/8/4K3 w - - 0 1'), 'd4')).toEqual(['b4', 'f4']);
+    expect(powers(fromFen('4k3/8/8/8/1qbR*4/8/8/4K3 w - - 0 1'), 'd4')).toEqual([]);
   });
 
-  it('Gengar\'s 2-square landing needs the square just past the pawn empty (one pawn only)', () => {
+  it('never phases when nothing is adjacent', () => {
+    expect(powers(fromFen('4k3/8/8/8/3R*4/8/8/4K3 w - - 0 1'), 'd4')).toEqual([]);
+  });
+
+  it('Gengar\'s 2-square landing needs the square just past the piece empty (one piece only)', () => {
     expect(powers(fromFen('4k3/8/8/8/ppR*5/8/8/4K3 w - - 0 1'), 'c4')).toEqual([]);
+  });
+
+  it('phasing never captures: the piece it passes through stays', () => {
+    const s = play(fromFen('4k3/8/8/8/2nR+4/8/8/4K3 w - - 0 1'), { from: sq('d4'), to: sq('b4') });
+    expect(s.board[sq('c4')]).toMatchObject({ kind: 'n', color: 'b' });
+    expect(s.board[sq('b4')]).toMatchObject({ kind: 'r', stage: 2, captures: 1 });
   });
 });
 

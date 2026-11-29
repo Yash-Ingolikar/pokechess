@@ -11,8 +11,9 @@ import {
   type GameState,
   type GameStatus,
   type Move,
+  PIECE_RULES,
 } from '@pokechess/engine';
-import { CRY_TEXT, faceOf, nameOf, pick, POWER_LOG, SIDE_NAME } from './theme';
+import { CRY_TEXT, faceOf, nameOf, pick, POWER_LOG, POWER_NAMES, SIDE_NAME } from './theme';
 
 export interface Preset {
   id: string;
@@ -92,6 +93,8 @@ export function describe(before: GameState, m: Move, after: GameState): LogLine[
   if (evo) {
     lines.push({ text: `What? ${name} is evolving!`, tone: 'evolve' });
     lines.push({ text: `${name} evolved into ${nameOf(m.piece, evo)}!`, tone: 'evolve' });
+    const rule = PIECE_RULES[m.piece][evo - 1];
+    lines.push({ text: `New power${rule.power ? `, ${POWER_NAMES[rule.power]}` : ', Hit and run'}: ${rule.summary}`, tone: 'evolve' });
     if (m.piece === 'k' && evo === 3) lines.push({ text: 'It only took 25 years.', tone: 'evolve' });
   }
   if (m.promotion) {

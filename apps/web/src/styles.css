@@ -250,6 +250,40 @@ button {
   color: var(--ink);
 }
 
+.setup-sub {
+  margin: 18px 0 10px !important;
+}
+.style-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.style-choice .preset:first-child {
+  grid-column: auto;
+}
+.style-opt {
+  align-items: center;
+  text-align: center;
+}
+.style-tokens {
+  display: flex;
+  gap: 2px;
+}
+.style-label {
+  font-size: 17px;
+  font-weight: 700;
+}
+.style-picker select {
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: var(--paper);
+  padding: 5px 8px;
+  color: var(--ink);
+  cursor: pointer;
+}
 .setup-actions {
   display: flex;
   flex-wrap: wrap;
@@ -374,7 +408,22 @@ button {
 
 /* captured piece blasts off, Team Rocket style */
 .blast {
-  animation: blast 1.1s cubic-bezier(0.5, 0, 0.9, 0.4) forwards;
+  animation: blast 1.1s cubic-bezier(0.5, 0, 0.9, 0.4) both;
+}
+.hitrun-anim {
+  animation: hitrun 650ms cubic-bezier(0.45, 0, 0.3, 1);
+}
+@keyframes hitrun {
+  0% {
+    transform: translate(0, 0);
+  }
+  42%,
+  55% {
+    transform: translate(var(--dx), var(--dy)) scale(1.08);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
 }
 .twinkle {
   opacity: 0;
@@ -604,7 +653,7 @@ button {
 .evolve {
   position: absolute;
   left: 50%;
-  top: 3%;
+  top: 2%;
   transform: translateX(-50%);
   pointer-events: none;
   display: grid;
@@ -620,13 +669,24 @@ button {
   padding: 10px 14px;
   animation: pop 260ms cubic-bezier(0.2, 1.4, 0.4, 1);
 }
-.evolve .btn {
-  pointer-events: auto;
-  grid-column: 2;
-  justify-self: start;
-}
 .evolve-art {
-  grid-row: span 2;
+  align-self: start;
+}
+.evolve-close {
+  pointer-events: auto;
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  border: 0;
+  background: none;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 8px;
+}
+.evolve-close:hover {
+  background: rgba(30, 42, 74, 0.1);
 }
 .evolve-art {
   display: flex;
@@ -648,9 +708,20 @@ button {
   }
 }
 .evolve-text {
-  font-size: 16px;
+  font-size: 15px;
   margin: 0;
-  line-height: 1.4;
+  padding-right: 18px;
+}
+.evolve-text p {
+  margin: 0 0 4px;
+}
+.evolve-power {
+  font-size: 14px;
+}
+.evolve-note {
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin: 0 !important;
 }
 @keyframes pop {
   from {

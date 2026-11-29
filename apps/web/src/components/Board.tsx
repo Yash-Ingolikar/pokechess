@@ -7,6 +7,16 @@ export interface Blast {
   key: number;
   piece: Piece;
   sq: Square;
+  /** ms to wait before blasting off */
+  delay?: number;
+}
+
+/** Greninja's hit and run: the piece darts to `to` and back to `from`. */
+export interface HitRun {
+  key: number;
+  id: string;
+  from: Square;
+  to: Square;
 }
 
 interface Props {
@@ -17,6 +27,7 @@ interface Props {
   lastMove: Move | null;
   checkSquare: Square | null;
   blasts: Blast[];
+  hitRun?: HitRun | null;
   interactive: boolean;
   onSquare: (sq: Square) => void;
   onDex: (sq: Square) => void;
@@ -24,7 +35,7 @@ interface Props {
 
 const S = 100;
 
-export function Board({ state, flipped, selected, moves, lastMove, checkSquare, blasts, interactive, onSquare, onDex }: Props) {
+export function Board({ state, flipped, selected, moves, lastMove, checkSquare, blasts, hitRun, interactive, onSquare, onDex }: Props) {
   const xy = (sq: Square) => {
     const f = fileOf(sq);
     const r = rankOf(sq);
@@ -115,27 +126,41 @@ export function Board({ state, flipped, selected, moves, lastMove, checkSquare, 
       })()}
       {coords}
 
-      {pieces.map(({ p, sq }) => {
-        const { x, y } = xy(sq);
-        return (
-          <g key={p.id} className="piece" style={{ transform: `translate(${x + S / 2}px, ${y + S / 2}px)` }}>
-            <g className={`piece-inner${sq === selected ? ' lifted' : ''}`} transform="scale(0.88)">
-              <TokenG kind={p.kind} stage={p.stage} color={p.color} />
-            </g>
-          </g>
-        );
-      })}
-
+      {/* captured pieces, drawn under the others so an attacker that arrives stays visible */}
       {blasts.map((b) => {
         const { x, y } = xy(b.sq);
         return (
           <g key={`blast${b.key}`} transform={`translate(${x + S / 2} ${y + S / 2})`} pointerEvents="none">
-            <g className="blast">
+            <g className="blast" style={{ animationDelay: `${b.delay ?? 0}ms` }}>
               <g transform="scale(0.88)">
                 <TokenG kind={b.piece.kind} stage={b.piece.stage} color={b.piece.color} />
               </g>
             </g>
-            <path className="twinkle" d="M0 -16 L4 -4 L16 0 L4 4 L0 16 L-4 4 L-16 0 L-4 -4 Z" fill="#fff6c2" />
+            <path className="twinkle" style={{ animationDelay: `${b.delay ?? 0}ms` }} d="M0 -16 L4 -4 L16 0 L4 4 L0 16 L-4 4 L-16 0 L-4 -4 Z" fill="#fff6c2" />
+          </g>
+        );
+      })}
+
+      {pieces.map(({ p, sq }) => {
+        const { x, y } = xy(sq);
+        const token = (
+          <g className={`piece-inner${sq === selected ? ' lifted' : ''}`} transform="scale(0.88)">
+            <TokenG kind={p.kind} stage={p.stage} color={p.color} />
+          </g>
+        );
+        let body = token;
+        if (hitRun && hitRun.id === p.id && hitRun.from === sq) {
+          const a = xy(hitRun.from);
+          const b = xy(hitRun.to);
+          body = (
+            <g key={hitRun.key} className="hitrun-anim" style={{ ['--dx' as string]: `${b.x - a.x}px`, ['--dy' as string]: `${b.y - a.y}px` }}>
+              {token}
+            </g>
+          );
+        }
+        return (
+          <g key={p.id} className="piece" style={{ transform: `translate(${x + S / 2}px, ${y + S / 2}px)` }}>
+            {body}
           </g>
         );
       })}

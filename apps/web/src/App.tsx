@@ -11,7 +11,7 @@ import {
 } from '@pokechess/engine';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sound } from './audio';
-import { Board, type Blast } from './components/Board';
+import { Board, type Blast, type HitRun } from './components/Board';
 import { Rulebook } from './components/Rulebook';
 import { Token } from './components/Token';
 import {
@@ -26,7 +26,8 @@ import {
   type Preset,
   type Result,
 } from './game';
-import { DEX, DISCLAIMER, faceOf, GAME_NAME, LINES, nameOf, SIDE_NAME } from './theme';
+import { PIECE_STYLES, setPieceStyle, usePieceStyle, type PieceStyle } from './settings';
+import { DEX, DISCLAIMER, faceOf, GAME_NAME, LINES, nameOf, POWER_NAMES, SIDE_NAME } from './theme';
 
 type Pending = { kind: 'promotion'; moves: Move[] } | { kind: 'hitrun'; moves: Move[] } | null;
 type Confirm = 'resign' | 'draw' | 'new' | null;
@@ -64,6 +65,7 @@ function Header({ onRules, onHome }: { onRules: () => void; onHome?: () => void 
         <span className="logo-chess">Chess</span>
       </button>
       <div className="topbar-tools">
+        <PieceStylePicker />
         <button className="btn ghost" onClick={onRules} aria-label="Open the rulebook">
           <span aria-hidden>?</span> Rulebook
         </button>
@@ -101,6 +103,49 @@ function Header({ onRules, onHome }: { onRules: () => void; onHome?: () => void 
   );
 }
 
+function StyleChoice() {
+  const style = usePieceStyle();
+  return (
+    <div className="style-choice" role="radiogroup" aria-label="Piece theme">
+      {PIECE_STYLES.map((s) => (
+        <button key={s.id} role="radio" aria-checked={style === s.id} className={`preset style-opt${style === s.id ? ' on' : ''}`} onClick={() => setPieceStyle(s.id)}>
+          <StylePreview id={s.id} />
+          <span className="preset-sub">{s.id === 'pokemon' ? 'Pokémon faces with a small chess badge' : 'Chess pieces with the Pokémon in the corner. Easiest to learn.'}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function StylePreview({ id }: { id: PieceStyle }) {
+  // Preview shows the given style regardless of the current setting.
+  return (
+    <>
+      <span className="style-tokens" aria-hidden>
+        <Token kind="q" stage={2} color="w" size={48} style={id} />
+        <Token kind="n" stage={1} color="b" size={48} style={id} />
+      </span>
+      <span className="style-label">{PIECE_STYLES.find((s) => s.id === id)!.label}</span>
+    </>
+  );
+}
+
+function PieceStylePicker() {
+  const style = usePieceStyle();
+  return (
+    <label className="style-picker">
+      <span className="sr-only">Piece theme</span>
+      <select value={style} onChange={(e) => setPieceStyle(e.target.value as PieceStyle)} aria-label="Piece theme">
+        {PIECE_STYLES.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function Setup({ preset, setPreset, onStart, onRules }: { preset: Preset; setPreset: (p: Preset) => void; onStart: () => void; onRules: () => void }) {
   return (
     <main className="setup">
@@ -130,6 +175,8 @@ function Setup({ preset, setPreset, onStart, onRules }: { preset: Preset; setPre
             </button>
           ))}
         </div>
+        <h2 className="setup-sub">Pick a look</h2>
+        <StyleChoice />
         <div className="setup-actions">
           <button className="btn primary big" onClick={onStart}>
             Start battle
@@ -155,7 +202,7 @@ function Game({ preset, onChangeClock }: { preset: Preset; onChangeClock: () => 
   const [manualFlip, setManualFlip] = useState(false);
   const [blasts, setBlasts] = useState<Blast[]>([]);
   const [evo, setEvo] = useState<Evolution | null>(null);
-  const [evoJoke, setEvoJoke] = useState(false);
+  const [hitRun, setHitRun] = useState<HitRun | null>(null);
   const [dex, setDex] = useState<Square | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [clocks, setClocks] = useState<Record<Color, number>>({ w: preset.base ?? 0, b: preset.base ?? 0 });
@@ -229,8 +276,18 @@ function Game({ preset, onChangeClock }: { preset: Preset; onChangeClock: () => 
         const victim = before.board[capSq];
         if (victim) {
           const key = ++keyRef.current;
-          setBlasts((b) => [...b, { key, piece: victim, sq: capSq }]);
-          window.setTimeout(() => setBlasts((b) => b.filter((x) => x.key !== key)), 1300);
+          // For hit and run, the victim waits until Greninja reaches it.
+          const delay = m.hitAndRun ? 300 : 0;
+          setBlasts((b) => [...b, { key, piece: victim, sq: capSq, delay }]);
+          window.setTimeout(() => setBlasts((b) => b.filter((x) => x.key !== key)), 1300 + delay);
+        }
+        if (m.hitAndRun) {
+          const mover = before.board[m.from];
+          if (mover) {
+            const hk = ++keyRef.current;
+            setHitRun({ key: hk, id: mover.id, from: m.from, to: m.to });
+            window.setTimeout(() => setHitRun((h) => (h && h.key === hk ? null : h)), 900);
+          }
         }
       }
 
@@ -245,10 +302,9 @@ function Game({ preset, onChangeClock }: { preset: Preset; onChangeClock: () => 
       if (evoStage) {
         const key = ++keyRef.current;
         setEvo({ key, from: nameOf(m.piece, m.stage), to: nameOf(m.piece, evoStage), color: m.color, kind: m.piece, stage: evoStage });
-        setEvoJoke(false);
         sound.evolve(0.55);
         sound.cry(faceOf(m.piece, evoStage), 1.2);
-        window.setTimeout(() => setEvo((e) => (e && e.key === key ? null : e)), 3000);
+        window.setTimeout(() => setEvo((e) => (e && e.key === key ? null : e)), 7000);
       }
 
       const st = getStatus(after);
@@ -311,7 +367,7 @@ function Game({ preset, onChangeClock }: { preset: Preset; onChangeClock: () => 
     }
   };
 
-  // Keyboard: Escape closes things, B is for "Press B to cancel".
+  // Keyboard: Escape closes things.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -320,7 +376,7 @@ function Game({ preset, onChangeClock }: { preset: Preset; onChangeClock: () => 
         setDex(null);
         setConfirm(null);
       }
-      if ((e.key === 'b' || e.key === 'B') && evo) setEvoJoke(true);
+      if (e.key === 'Escape') setEvo(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -362,6 +418,7 @@ function Game({ preset, onChangeClock }: { preset: Preset; onChangeClock: () => 
             lastMove={current.move}
             checkSquare={checkSquare}
             blasts={blasts}
+            hitRun={hitRun}
             interactive={!over}
             onSquare={onSquare}
             onDex={setDex}
@@ -371,15 +428,18 @@ function Game({ preset, onChangeClock }: { preset: Preset; onChangeClock: () => 
               <div className="evolve-art">
                 <Token kind={evo.kind} stage={evo.stage} color={evo.color} size={64} />
               </div>
-              <p className="evolve-text">
-                What? {evo.from} is evolving!
-                <br />
-                <strong>
-                  {evo.from} evolved into {evo.to}!
-                </strong>
-              </p>
-              <button className="btn small" onClick={() => setEvoJoke(true)}>
-                {evoJoke ? 'You can\'t cancel. This is chess.' : 'Press B to cancel'}
+              <div className="evolve-text">
+                <p>
+                  What? {evo.from} is evolving into <strong>{evo.to}</strong>!
+                </p>
+                <p className="evolve-power">
+                  <strong>New power{PIECE_RULES[evo.kind][evo.stage - 1].power ? `, ${POWER_NAMES[PIECE_RULES[evo.kind][evo.stage - 1].power!]}` : ', Hit and run'}:</strong>{' '}
+                  {PIECE_RULES[evo.kind][evo.stage - 1].summary}
+                </p>
+                <p className="evolve-note">Powers never capture. Usable from {evo.to}'s next turn.</p>
+              </div>
+              <button className="evolve-close" onClick={() => setEvo(null)} aria-label="Close">
+                ×
               </button>
             </div>
           )}

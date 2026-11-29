@@ -60,14 +60,14 @@ export const PIECE_RULES: Record<Kind, StageRule[]> = {
     {
       stage: 2,
       power: 'ghost-phase',
-      summary: 'May phase through a pawn of either colour directly next to it (ahead, behind or beside) and land on the empty square just past it.',
-      demo: { fen: '4k3/8/8/8/2pR+P3/3P4/8/4K3 w - - 0 1', square: 'd4' },
+      summary: 'May phase through any one piece of either colour directly next to it (ahead, behind or beside) and land on the empty square just past it.',
+      demo: { fen: '4k3/8/8/8/2nR+P3/3B4/8/4K3 w - - 0 1', square: 'd4' },
     },
     {
       stage: 3,
       power: 'ghost-phase',
-      summary: 'May phase through one adjacent pawn and land 1 or 2 squares past it. Both squares past the pawn must be empty for the longer hop.',
-      demo: { fen: '4k3/8/8/8/2pR*P3/3P4/8/4K3 w - - 0 1', square: 'd4' },
+      summary: 'May phase through one adjacent piece and land 1 or 2 squares past it. Both squares past that piece must be empty for the longer hop.',
+      demo: { fen: '4k3/8/8/8/2nR*P3/3B4/8/4K3 w - - 0 1', square: 'd4' },
     },
   ],
   q: [

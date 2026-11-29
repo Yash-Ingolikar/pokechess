@@ -188,12 +188,12 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
     case 'r': {
       slide(ORTHO);
       if (p.stage >= 2) {
-        // Haunter: pass through one adjacent pawn (either colour), landing just past it.
-        // Gengar: may land 1 or 2 squares past it. It passes through exactly one pawn, so the
-        // square just past the pawn must be empty for the 2-square landing too.
+        // Haunter: phase through one adjacent piece (any kind, either colour), landing just past it.
+        // Gengar: may land 1 or 2 squares past it. It passes through exactly one piece, so the
+        // square just past it must be empty for the 2-square landing too.
         for (const [df, dr] of ORTHO) {
           const adj = step(from, df, dr);
-          if (adj === null || board[adj]?.kind !== 'p') continue;
+          if (adj === null || !board[adj]) continue;
           const land1 = step(from, df, dr, 2);
           if (land1 === null || board[land1]) continue;
           power(land1, 'ghost-phase');

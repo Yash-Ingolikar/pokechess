@@ -46,7 +46,7 @@ export type PowerId =
   | 'flame-leap' //     Combusken: jump exactly 2 squares in any of 8 directions
   | 'flame-step' //     Blaziken: 1 square in any direction
   | 'colour-hop' //     Frogadier: 1 square orthogonally, switching square colour
-  | 'ghost-phase' //    Haunter / Gengar: pass through an adjacent pawn
+  | 'ghost-phase' //    Haunter / Gengar: pass through an adjacent piece
   | 'zigzag' //         Pikachu: knight jump
   | 'quick-attack' //   Raichu: jump to any empty square beside own King
   | 'ash-dash'; //      Kalos / Champion Ash: 2 or 3 squares in a line, never through attacked squares

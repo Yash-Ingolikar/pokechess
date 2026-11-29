@@ -39,6 +39,7 @@ packages/engine   Rules engine: pure TypeScript, no UI, fully tested.
 apps/web          React + Vite app. SVG board, art, sounds, rulebook.
   src/theme.ts    Every Pokémon name, type colour and joke in one file.
   src/faces.tsx   The 18 hand-drawn SVG faces (Black uses "shiny" palettes).
+  src/classic.tsx Classic chess pieces for the "Classic pieces" theme (Pokémon shown in a corner badge).
   src/audio.ts    Original cries, synthesized live with the Web Audio API.
 ```
 

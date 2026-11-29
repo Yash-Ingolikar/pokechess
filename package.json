@@ -1,0 +1,25 @@
+{
+  "name": "pokechess",
+  "private": true,
+  "version": "0.1.0",
+  "description": "PokeChess: chess where every piece is a Pokémon that evolves when it captures. Unofficial fan project.",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @pokechess/web",
+    "build": "npm run build -w @pokechess/web",
+    "preview": "npm run preview -w @pokechess/web",
+    "test": "npm test -w @pokechess/engine",
+    "typecheck": "npm run typecheck -w @pokechess/engine && npm run typecheck -w @pokechess/web",
+    "deploy": "npm run build && wrangler pages deploy apps/web/dist --project-name pokechess --branch main"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "wrangler": "^3.114.17"
+  }
+}

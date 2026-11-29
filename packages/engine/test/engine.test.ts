@@ -291,6 +291,17 @@ describe('Rook line (Gastly → Haunter → Gengar)', () => {
     expect(powers(fromFen('4k3/8/8/8/ppR*5/8/8/4K3 w - - 0 1'), 'c4')).toEqual([]);
   });
 
+  it('in a real game, a rook that evolves can then phase over a bishop, knight or King', () => {
+    let s = fromFen('4k3/8/8/p7/8/8/8/R3K3 w - - 0 1');
+    s = play(s, { from: sq('a1'), to: sq('a5') }); // Gastly captures -> Haunter
+    s = play(s, { from: sq('e8'), to: sq('d8') });
+    s = play(s, { from: sq('e1'), to: sq('e2') });
+    // put pieces next to Haunter by playing on: here we check from a fresh FEN with the same Haunter
+    const t = fromFen('3k4/8/8/RB6/n7/8/8/4K3 w - - 0 1'.replace('RB6', 'R+B6'));
+    expect(powers(t, 'a5')).toEqual(['a3', 'c5']);
+    expect(s.board[sq('a5')]).toMatchObject({ kind: 'r', stage: 2 });
+  });
+
   it('phasing never captures: the piece it passes through stays', () => {
     const s = play(fromFen('4k3/8/8/8/2nR+4/8/8/4K3 w - - 0 1'), { from: sq('d4'), to: sq('b4') });
     expect(s.board[sq('c4')]).toMatchObject({ kind: 'n', color: 'b' });

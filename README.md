@@ -19,6 +19,12 @@ npm run dev
 
 Your browser opens at http://localhost:5173. Stop the server with `Ctrl+C`.
 
+### Background music (optional, local only)
+
+Put your own music files (mp3, ogg, m4a or wav) in a folder named `Bg Music` at the repo root. The site plays a file whose name contains "Theme Song" first when it opens, and one containing "Burning Battle" first when a game starts, then random tracks. The 🎵 button mutes it. Browsers only allow sound after your first click, so music starts then.
+
+The `Bg Music` folder is git-ignored on purpose: commercial music must not be committed to this public repo or published with the site.
+
 Other commands, run from the repo root:
 
 | Command | What it does |
@@ -44,6 +50,10 @@ apps/web          React + Vite app. SVG board, art, sounds, rulebook.
 ```
 
 The engine knows nothing about Pokémon, so a bot (minimax in a Web Worker) and online play (a server running the same engine) can be added later without touching the rules.
+
+## Credits
+
+Classic chess piece images: the standard set by Colin M.L. Burnett (cburnett), used under the BSD license. See `apps/web/src/pieces/NOTICE.md`.
 
 ## License
 

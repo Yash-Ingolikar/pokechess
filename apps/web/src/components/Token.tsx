@@ -29,12 +29,10 @@ function ClassicToken({ kind, stage, color }: { kind: Kind; stage: Stage; color:
   const dark = color === 'b';
   return (
     <g>
-      <g transform="translate(4 4) scale(0.9)">
-        <ClassicPiece kind={kind} color={color} />
-      </g>
-      <g transform="translate(-31 -31)">
-        <circle r={17} fill={dark ? '#2b3150' : '#fff8e8'} stroke={dark ? '#0e1430' : '#1e2a4a'} strokeWidth={3} />
-        <g transform="scale(0.3)">
+      <ClassicPiece kind={kind} color={color} />
+      <g transform="translate(-34 -34)">
+        <circle r={15} fill={dark ? '#2b3150' : '#fff8e8'} stroke={dark ? '#0e1430' : '#1e2a4a'} strokeWidth={3} />
+        <g transform="scale(0.27)">
           <Face id={faceOf(kind, stage)} shiny={dark} />
         </g>
       </g>

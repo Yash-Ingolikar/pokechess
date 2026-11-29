@@ -11,6 +11,7 @@ import {
 } from '@pokechess/engine';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sound } from './audio';
+import { music } from './music';
 import { Board, type Blast, type HitRun } from './components/Board';
 import { Rulebook } from './components/Rulebook';
 import { Token } from './components/Token';
@@ -38,6 +39,12 @@ export function App() {
   const [rulebook, setRulebook] = useState(false);
   const [gameId, setGameId] = useState(0);
 
+  // Menu music when the site opens (starts on the first click if the browser blocks autoplay).
+  useEffect(() => {
+    music.setVolume(sound.volume);
+    music.start('menu');
+  }, []);
+
   return (
     <div className="app">
       <Header onRules={() => setRulebook(true)} onHome={screen === 'game' ? () => setScreen('setup') : undefined} />
@@ -45,6 +52,7 @@ export function App() {
         <Setup preset={preset} setPreset={setPreset} onStart={() => {
             setGameId((g) => g + 1);
             setScreen('game');
+            music.start('battle');
           }} onRules={() => setRulebook(true)} />
       ) : (
         <Game key={gameId} preset={preset} onChangeClock={() => setScreen('setup')} />
@@ -58,6 +66,7 @@ export function App() {
 function Header({ onRules, onHome }: { onRules: () => void; onHome?: () => void }) {
   const [muted, setMuted] = useState(sound.muted);
   const [vol, setVol] = useState(sound.volume);
+  const [musicMuted, setMusicMuted] = useState(music.muted);
   return (
     <header className="topbar">
       <button className="logo" onClick={onHome} disabled={!onHome} aria-label={GAME_NAME}>
@@ -69,9 +78,24 @@ function Header({ onRules, onHome }: { onRules: () => void; onHome?: () => void 
         <button className="btn ghost" onClick={onRules} aria-label="Open the rulebook">
           <span aria-hidden>?</span> Rulebook
         </button>
+        {music.available && (
+          <button
+            className={`btn ghost icon music-btn${musicMuted ? ' off' : ''}`}
+            aria-label={musicMuted ? 'Turn music on' : 'Turn music off'}
+            aria-pressed={!musicMuted}
+            title={musicMuted ? 'Music off' : 'Music on'}
+            onClick={() => {
+              music.setMuted(!musicMuted);
+              setMusicMuted(!musicMuted);
+            }}
+          >
+            🎵
+          </button>
+        )}
         <button
           className="btn ghost icon"
-          aria-label={muted ? 'Unmute sound' : 'Mute sound'}
+          title={muted ? 'Sound effects off' : 'Sound effects on'}
+          aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
           aria-pressed={muted}
           onClick={() => {
             sound.setMuted(!muted);
@@ -91,6 +115,7 @@ function Header({ onRules, onHome }: { onRules: () => void; onHome?: () => void 
           onChange={(e) => {
             const v = Number(e.target.value);
             sound.setVolume(v);
+            music.setVolume(v);
             setVol(v);
             if (muted && v > 0) {
               sound.setMuted(false);
@@ -304,7 +329,7 @@ function Game({ preset, onChangeClock }: { preset: Preset; onChangeClock: () => 
         setEvo({ key, from: nameOf(m.piece, m.stage), to: nameOf(m.piece, evoStage), color: m.color, kind: m.piece, stage: evoStage });
         sound.evolve(0.55);
         sound.cry(faceOf(m.piece, evoStage), 1.2);
-        window.setTimeout(() => setEvo((e) => (e && e.key === key ? null : e)), 7000);
+        window.setTimeout(() => setEvo((e) => (e && e.key === key ? null : e)), 5000);
       }
 
       const st = getStatus(after);
@@ -346,6 +371,7 @@ function Game({ preset, onChangeClock }: { preset: Preset; onChangeClock: () => 
   };
 
   const restart = () => {
+    music.start('battle');
     setEntries(initialEntries());
     setSelected(null);
     setPending(null);
@@ -384,6 +410,15 @@ function Game({ preset, onChangeClock }: { preset: Preset; onChangeClock: () => 
 
   const checkSquare = status.kind === 'checkmate' || (status.kind === 'playing' && status.check) ? findKing(state.board, state.turn) : null;
   const log = entries.flatMap((e) => e.log);
+  // Every evolution so far, newest first, so long power descriptions can be read at leisure.
+  const evolutions = entries
+    .map((e, i) => {
+      if (!e.move || i === 0) return null;
+      const stage = evolutionOf(entries[i - 1].state, e.move);
+      return stage ? { ply: i, kind: e.move.piece, color: e.move.color, stage } : null;
+    })
+    .filter((x): x is { ply: number; kind: Move['piece']; color: Color; stage: 2 | 3 } => x !== null)
+    .reverse();
   const logRef = useRef<HTMLOListElement>(null);
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
@@ -485,6 +520,30 @@ function Game({ preset, onChangeClock }: { preset: Preset; onChangeClock: () => 
         <div className={`turn-banner turn-${state.turn}`}>
           {over ? result!.title : `${SIDE_NAME[state.turn]} to move${status.kind === 'playing' && status.check ? ', in check' : ''}`}
         </div>
+
+        <section className="evo-log" aria-label="Evolution log">
+          <h2>Evolutions</h2>
+          {evolutions.length === 0 ? (
+            <p className="evo-empty">No evolutions yet. A piece evolves on its first and second capture.</p>
+          ) : (
+            <ol>
+              {evolutions.map((e) => (
+                <li key={e.ply}>
+                  <Token kind={e.kind} stage={e.stage} color={e.color} size={40} title={nameOf(e.kind, e.stage)} />
+                  <div>
+                    <p className="evo-title">
+                      {SIDE_NAME[e.color]}'s {nameOf(e.kind, (e.stage - 1) as 1 | 2)} → <strong>{nameOf(e.kind, e.stage)}</strong>
+                    </p>
+                    <p className="evo-rule">
+                      <strong>{PIECE_RULES[e.kind][e.stage - 1].power ? POWER_NAMES[PIECE_RULES[e.kind][e.stage - 1].power!] : 'Hit and run'}:</strong>{' '}
+                      {PIECE_RULES[e.kind][e.stage - 1].summary}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
 
         <section className="textbox" aria-label="Battle log">
           <ol ref={logRef} className="log">

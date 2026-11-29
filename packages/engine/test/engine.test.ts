@@ -6,6 +6,7 @@ import {
   getStatus,
   inCheck,
   isAttacked,
+  kingDangerSquares,
   legalMoves,
   legalMovesFrom,
   newGame,
@@ -394,6 +395,29 @@ describe('King line (Ash → Kalos Ash → World Champion Ash)', () => {
     expect(t).toContain('a1');
     expect(t).not.toContain('d6'); // enemy rook 2 away: can't capture with a dash
     expect(legalMovesFrom(s, sq('d4')).filter((m) => m.captured)).toEqual([]);
+  });
+});
+
+describe('King danger squares', () => {
+  const names = (fen: string, from: string) => kingDangerSquares(fromFen(fen), sq(from)).map(squareName).sort();
+
+  it('marks only attacked squares the King could otherwise step on, not the whole board', () => {
+    // Your screenshot: Black's pieces attack most of the board, but only e1 is next to the White King.
+    expect(names('5r2/4qk2/1n*3n2/2B*1p3/1b+6/p+4Q*2/5KP1/7R+ w - - 0 1', 'f2')).toEqual(['e1']);
+  });
+
+  it('includes dash squares an evolved King cannot reach because they are attacked', () => {
+    // Knight b6 covers a4, so World Champion Ash can't dash there.
+    expect(names('5r2/4n+1k+1/1n*6/2B*5/8/8/6P1/K*6R+ w - - 0 1', 'a1')).toEqual(['a4']);
+  });
+
+  it('skips own pieces and squares behind a piece, and marks defended enemy pieces next to the King', () => {
+    // Rook d5 is defended by the e6 pawn and covers c5, e5 and (through the King) d3.
+    expect(names('7k/8/4p3/3r4/3K4/8/8/8 w - - 0 1', 'd4')).toEqual(['c5', 'd3', 'd5', 'e5']);
+  });
+
+  it('counts the square behind the King on a checking line as attacked', () => {
+    expect(names('7k/8/8/8/r2K4/8/8/8 w - - 0 1', 'd4')).toEqual(['c4', 'e4']);
   });
 });
 

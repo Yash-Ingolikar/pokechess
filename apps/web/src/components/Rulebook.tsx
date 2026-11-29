@@ -58,7 +58,7 @@ export function Rulebook({ onClose }: { onClose: () => void }) {
             <li><span className="lg lg-capture" />Capture</li>
             <li><span className="lg lg-power" />Evolved power, in the piece's type colour. Never a capture</li>
             <li><span className="lg lg-gold" />Gold: Raichu's jump home, and Greninja's hit and run (ring on its own square)</li>
-            <li><span className="lg lg-danger" />Red tint while Ash is selected: attacked squares Ash can't cross or land on</li>
+            <li><span className="lg lg-danger" />Red square with a cross while Ash is selected: a square in his reach he can't step on, because the enemy attacks it</li>
           </ul>
           <p>Right-click or long-press any piece to open its Pokédex entry.</p>
         </section>

@@ -1,4 +1,4 @@
-import { fileOf, isAttacked, opposite, rankOf, type GameState, type Move, type Piece, type Square } from '@pokechess/engine';
+import { fileOf, kingDangerSquares, rankOf, type GameState, type Move, type Piece, type Square } from '@pokechess/engine';
 import { useRef } from 'react';
 import { LINES } from '../theme';
 import { TokenG } from './Token';
@@ -45,13 +45,8 @@ export function Board({ state, flipped, selected, moves, lastMove, checkSquare, 
 
   const selPiece = selected !== null ? state.board[selected] : null;
 
-  // Squares Ash may not cross or land on (attacked squares), shown while Ash is selected.
-  const danger: Square[] = [];
-  if (selPiece?.kind === 'k') {
-    const without = state.board.slice();
-    without[selected!] = null;
-    for (let s = 0; s < 64; s++) if (isAttacked(without, s, opposite(selPiece.color))) danger.push(s);
-  }
+  // Squares next to (or within dash range of) the selected King that it may not enter because they are attacked.
+  const danger: Square[] = selPiece?.kind === 'k' ? kingDangerSquares(state, selected!) : [];
 
   const byTarget = new Map<Square, Move[]>();
   for (const m of moves) byTarget.set(m.to, [...(byTarget.get(m.to) ?? []), m]);
@@ -114,7 +109,13 @@ export function Board({ state, flipped, selected, moves, lastMove, checkSquare, 
         })}
       {danger.map((s) => {
         const { x, y } = xy(s);
-        return <rect key={`d${s}`} x={x} y={y} width={S} height={S} className="danger" />;
+        const m = S * 0.34;
+        return (
+          <g key={`d${s}`}>
+            <rect x={x} y={y} width={S} height={S} className="danger" />
+            <path d={`M${x + m} ${y + m} L${x + S - m} ${y + S - m} M${x + S - m} ${y + m} L${x + m} ${y + S - m}`} className="danger-x" />
+          </g>
+        );
       })}
       {selected !== null && (() => {
         const { x, y } = xy(selected);

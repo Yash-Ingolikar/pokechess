@@ -385,6 +385,32 @@ export interface MoveRequest {
 }
 
 /** Finds the legal move matching a request, or null. */
+/**
+ * Squares the King on `from` could reach by its own pattern (1 square, or up to 2 / 3 in a line once
+ * evolved, never through pieces, captures only 1 away) but may not go to because the enemy attacks them.
+ * Used to show the player where the King cannot step.
+ */
+export function kingDangerSquares(state: GameState, from: Square): Square[] {
+  const p = state.board[from];
+  if (!p || p.kind !== 'k') return [];
+  const without = state.board.slice();
+  without[from] = null;
+  const enemy = opposite(p.color);
+  const legal = new Set(legalMovesFrom(state, from).map((m) => m.to));
+  const out: Square[] = [];
+  for (const [df, dr] of ALL_DIRS) {
+    for (let n = 1; n <= p.stage; n++) {
+      const to = step(from, df, dr, n);
+      if (to === null) break;
+      const occ = state.board[to];
+      if (occ && (occ.color === p.color || n > 1)) break;
+      if (!legal.has(to) && isAttacked(without, to, enemy)) out.push(to);
+      if (occ) break;
+    }
+  }
+  return out;
+}
+
 export function findMove(state: GameState, req: MoveRequest): Move | null {
   return (
     legalMovesFrom(state, req.from).find(
